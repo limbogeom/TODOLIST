@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Менеджер Нотаток</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f4f7f6; font-family: 'Segoe UI', sans-serif; padding-top: 20px; }
+        .app-container { max-width: 850px; margin: auto; }
+        .note-card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); transition: 0.3s; margin-bottom: 15px; background: white; }
+        .note-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+        .completed { border-left: 6px solid #198754; opacity: 0.8; }
+        .tag-pill { background: #e7f1ff; color: #0d6efd; padding: 3px 10px; border-radius: 15px; font-size: 0.8rem; margin: 2px; border: 1px solid #cfe2ff; }
+        .search-bar { background: white; border-radius: 10px; padding: 20px; margin-bottom: 25px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+        .date-badge { font-size: 0.75rem; background: #f8f9fa; border: 1px solid #eee; padding: 2px 8px; border-radius: 4px; color: #666; }
+        .label-sm { font-size: 0.75rem; font-weight: bold; color: #777; margin-bottom: 2px; display: block; }
+    </style>
+</head>
+<body>
+
+{% raw %}
+<div id="app" class="container app-container">
+    
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>To Do List</h2>
+        <button class="btn btn-primary rounded-pill px-4" @click="openModal()">+ Add note</button>
+    </div>
+
+    <div class="search-bar">
+        <div class="row g-3">
+            <div class="col-md-5">
+                <label class="label-sm">Тег</label>
+                <input v-model="filters.tags" class="form-control form-control-sm" placeholder="Search by tag...">
+            </div>
+            <div class="col-md-3">
+                <label class="label-sm">Status</label>
+                <select v-model="filters.completed" class="form-select form-select-sm">
+                    <option value="">All notes</option>
+                    <option value="false">In process</option>
+                    <option value="true">Completed</option>
+                </select>
+            </div>
+            
+            <div class="col-md-2">
+                <label class="label-sm">Created at</label>
+                <input type="date" v-model="filters.created_after" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2">
+                <label class="label-sm">Deadline before</label>
+                <input type="date" v-model="filters.due_before" class="form-control form-control-sm">
+            </div>
+        </div>
+        <div class="text-end mt-2">
+            <button @click="resetFilters" class="btn btn-link btn-sm text-decoration-none text-muted">Reset all filters</button>
+        </div>
+    </div>
+
+    <div v-for="note in notes" :key="note.id" class="note-card p-3" :class="{ completed: note.completed }">
+        <div class="d-flex justify-content-between">
+            <div class="w-75">
+                <h5 :class="{'text-decoration-line-through text-muted': note.completed}">{{ note.title }}</h5>
+                <p class="text-secondary small mb-2">{{ note.body }}</p>
+                <div class="mb-2">
+                    <span v-for="t in note.tags" class="tag-pill">#{{ t }}</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <span class="date-badge">Start: {{ formatShortDate(note.created_at) }}</span>
+                    <span v-if="note.due_to" class="date-badge">Deadline: {{ formatShortDate(note.due_to) }}</span>
+                </div>
+            </div>
+            <div class="d-flex flex-column gap-2 align-items-end">
+                <button @click="toggleComplete(note)" 
+                        class="btn btn-sm w-100" 
+                        :class="note.completed ? 'btn-danger' : 'btn-success'">
+                    {{ note.completed ? 'Cancel' : 'Perform' }}
+                </button>
+                <div class="btn-group w-100">
+                    <button @click="editNote(note)" class="btn btn-sm btn-outline-secondary">Edit</button>
+                    <button @click="deleteNote(note.id)" class="btn btn-sm btn-outline-danger">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="noteModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title fw-bold">{{ isEditing ? 'Edit' : 'New note' }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input v-model="form.title" class="form-control mb-3" placeholder="Title">
+                    <textarea v-model="form.body" class="form-control mb-3" rows="3" placeholder="Description..."></textarea>
+                    
+                    <label class="small fw-bold mb-1">Tags</label>
+                    <div class="input-group mb-2">
+                        <input v-model="tagInput" @keydown.enter.prevent="addTag" class="form-control" placeholder="Enter a tag">
+                        <button @click="addTag" class="btn btn-outline-primary" type="button">Add</button>
+                    </div>
+                    <div class="mb-3 d-flex flex-wrap">
+                        <span v-for="(t, i) in form.tags" :key="i" class="tag-pill bg-primary text-white">
+                            {{ t }} <span @click="form.tags.splice(i, 1)" style="cursor:pointer; margin-left:5px;">&times;</span>
+                        </span>
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col">
+                            <label class="small fw-bold">Start</label>
+                            <input type="date" v-model="form.created_at" class="form-control">
+                        </div>
+                        <div class="col">
+                            <label class="small fw-bold">Deadline</label>
+                            <input type="date" v-model="form.due_to" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Discard</button>
+                    <button type="button" class="btn btn-primary px-4" @click="saveNote">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endraw %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+
+<script>
+    const { createApp } = Vue;
+
+    createApp({
+        data() {
+            return {
+                notes: [],
+                tagInput: '',
+                isEditing: false,
+                editingId: null,
+                debounceTimer: null,
+                modal: null,
+                form: { title: '', body: '', tags: [], due_to: '', created_at: '' },
+                filters: { 
+                    tags: '', 
+                    completed: '',
+                    created_after: '',
+                    due_before: ''
+                }
+            }
+        },
+        watch: {
+            // Слідкуємо за тегами з дебаунсом
+            'filters.tags'() {
+                clearTimeout(this.debounceTimer);
+                this.debounceTimer = setTimeout(() => this.fetchNotes(), 400);
+            },
+            // Слідкуємо за іншими фільтрами (оновлення миттєве)
+            'filters.completed'() { this.fetchNotes(); },
+            'filters.created_after'() { this.fetchNotes(); },
+            'filters.due_before'() { this.fetchNotes(); }
+        },
+        mounted() {
+            this.modal = new bootstrap.Modal(document.getElementById('noteModal'));
+            this.fetchNotes();
+        },
+        methods: {
+            async fetchNotes() {
+                const params = new URLSearchParams();
+                
+                if (this.filters.tags) params.append('tags', `"${this.filters.tags}"`);
+                if (this.filters.completed) params.append('completed', this.filters.completed);
+                
+                // Додаємо фільтри дат у запит
+                if (this.filters.created_after) params.append('created_after', this.filters.created_after);
+                if (this.filters.due_before) params.append('due_before', this.filters.due_before);
+                
+                const res = await fetch(`/notes?${params}`);
+                this.notes = await res.json();
+            },
+            addTag() {
+                let val = this.tagInput.trim();
+                if (val) {
+                    const stringTag = val.toString();
+                    if (!this.form.tags.includes(stringTag)) this.form.tags.push(stringTag);
+                }
+                this.tagInput = '';
+            },
+            resetFilters() {
+                this.filters = { tags: '', completed: '', created_after: '', due_before: '' };
+                this.fetchNotes();
+            },
+            openModal() {
+                this.isEditing = false;
+                this.resetForm();
+                this.modal.show();
+            },
+            async saveNote() {
+                if (!this.form.title) return alert("Додайте заголовок");
+                const url = this.isEditing ? `/notes/${this.editingId}` : '/notes';
+                await fetch(url, {
+                    method: this.isEditing ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(this.form)
+                });
+                this.modal.hide();
+                this.fetchNotes();
+            },
+            async toggleComplete(note) {
+                await fetch(`/notes/${note.id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ completed: !note.completed })
+                });
+                this.fetchNotes();
+            },
+            async deleteNote(id) {
+                if(confirm('Видалити?')) {
+                    await fetch(`/notes/${id}`, { method: 'DELETE' });
+                    this.fetchNotes();
+                }
+            },
+            editNote(note) {
+                this.isEditing = true;
+                this.editingId = note.id;
+                this.form = { 
+                    title: note.title, 
+                    body: note.body, 
+                    tags: [...note.tags],
+                    created_at: note.created_at ? note.created_at.split('T')[0] : '',
+                    due_to: note.due_to ? note.due_to.split('T')[0] : '' 
+                };
+                this.modal.show();
+            },
+            resetForm() {
+                this.form = { 
+                    title: '', body: '', tags: [], due_to: '', 
+                    created_at: new Date().toISOString().split('T')[0] 
+                };
+            },
+            formatShortDate(d) {
+                if (!d) return '-';
+                return new Date(d).toLocaleDateString('uk-UA');
+            }
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>

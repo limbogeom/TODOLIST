@@ -1,0 +1,66 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+*.pyd
+*.pycache
+*.env
+*.venv
+venv/
+.env
+.env.*
+
+# Flask / general
+instance/
+*.db
+*.sqlite3
+*.sqlite
+*.log
+
+# Migrations
+migrations/
+*.pot
+*.pyc
+
+# Static files (build outputs)
+static/build/
+static/dist/
+
+# VS Code
+.vscode/
+
+# PyCharm
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Byte-compiled / cache
+*.egg-info/
+*.egg
+.eggs/
+*.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.mo
+*.pot
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.pytest_cache/
+
+# Node / frontend (якщо будеш використовувати)
+node_modules/
+npm-debug.log
+yarn-error.log
+dist/
+build/
+
+# Gunicorn / logs
+gunicorn.log
